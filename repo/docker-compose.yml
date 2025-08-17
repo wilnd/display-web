@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: linkwall-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: linkwall
+      MYSQL_USER: linkwall
+      MYSQL_PASSWORD: strong_password
+    volumes:
+      - linkwall_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    ports:
+      - "3307:3306"
+
+  web:
+    build: 
+      context: .
+      dockerfile: ./apps/server-java/Dockerfile
+    container_name: linkwall
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8084:8084"  # Portal（公开）
+      - "8085:8085"  # Admin（内网/受保护）
+    env_file: ./.env
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/linkwall?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    volumes:
+      - linkwall_data:/opt/linkwall/data  # 如需存储截图/缓存可用
+    restart: unless-stopped
+
+volumes:
+  linkwall_db:
+  linkwall_data:
